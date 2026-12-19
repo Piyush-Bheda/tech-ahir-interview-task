@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum TriggerType {
+  manual
+  new_order
+}
+
+enum RunStatus {
+  PENDING
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum StepStatus {
+  PENDING
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Workflow {
+  id          String         @id @default(uuid())
+  name        String
+  description String         @default("")
+  triggerType TriggerType
+  definition  Json
+  status      WorkflowStatus @default(DRAFT)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  runs WorkflowRun[]
+
+  @@index([status, triggerType])
+  @@index([createdAt])
+}
+
+model WorkflowRun {
+  id               String    @id @default(uuid())
+  workflowId       String
+  status           RunStatus @default(PENDING)
+  currentStepId    String?
+  triggerPayload   Json
+  executionContext Json      @default("{}")
+  nextRunAt        DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  error            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  workflow       Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  stepExecutions StepExecution[]
+  messages       Message[]
+
+  @@index([workflowId, status])
+  @@index([status, nextRunAt])
+  @@index([createdAt])
+}
+
+model StepExecution {
+  id             String     @id @default(uuid())
+  runId          String
+  stepId         String
+  stepType       String
+  status         StepStatus @default(PENDING)
+  input          Json?
+  output         Json?
+  idempotencyKey String     @unique
+  attempts       Int        @default(0)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  error          String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  run WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, stepId])
+  @@index([runId, status])
+  @@index([status])
+}
+
+model Message {
+  id             String        @id @default(uuid())
+  runId          String
+  stepId         String
+  idempotencyKey String        @unique
+  recipient      String
+  subject        String
+  content        String
+  status         MessageStatus @default(PENDING)
+  sentAt         DateTime?
+  createdAt      DateTime      @default(now())
+
+  run WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@index([status, sentAt])
+}

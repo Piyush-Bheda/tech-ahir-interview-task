@@ -1,0 +1,505 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-4789-abcd-ef0123456789",
+    "name": "FlowEngine — Workflow Automation Engine",
+    "description": "Complete Postman collection for FlowEngine REST API, including Workflow Management, Execution, AI Generation, Monitoring, and Demo Scenarios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001/api",
+      "type": "string"
+    },
+    {
+      "key": "workflowId",
+      "value": "11111111-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & Monitoring",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Database is connected', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('ok');",
+                  "  pm.expect(json.database).to.eql('connected');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard Statistics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "stats"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns dashboard metrics', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data).to.have.property('totalWorkflows');",
+                  "  pm.expect(json.data).to.have.property('totalExecutions');",
+                  "  pm.expect(json.data).to.have.property('totalMessages');",
+                  "  pm.expect(json.data.recentRuns).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Message Delivery Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/messages?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["messages"],
+              "query": [{ "key": "limit", "value": "50" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns messages array', () => {",
+                  "  pm.expect(pm.response.json().data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Workflow Management",
+      "item": [
+        {
+          "name": "Create Workflow (Demo 60s Wait)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo High-Value Order Follow-up\",\n  \"description\": \"When a new order arrives, if amount > $500, wait 60 seconds and send a follow-up message.\",\n  \"triggerType\": \"new_order\",\n  \"status\": \"ACTIVE\",\n  \"definition\": {\n    \"startStepId\": \"step_check_amount\",\n    \"steps\": [\n      {\n        \"id\": \"step_check_amount\",\n        \"name\": \"Check Order Amount > $500\",\n        \"type\": \"condition\",\n        \"config\": {\n          \"field\": \"amount\",\n          \"operator\": \"greater_than\",\n          \"value\": 500\n        },\n        \"nextStepId\": \"step_branch_vip\"\n      },\n      {\n        \"id\": \"step_branch_vip\",\n        \"name\": \"VIP Order Branch\",\n        \"type\": \"branch\",\n        \"config\": {\n          \"conditionStepId\": \"step_check_amount\"\n        },\n        \"trueStepId\": \"step_wait_60s\",\n        \"falseStepId\": null\n      },\n      {\n        \"id\": \"step_wait_60s\",\n        \"name\": \"Wait 60 Seconds\",\n        \"type\": \"wait\",\n        \"config\": {\n          \"duration\": 60,\n          \"unit\": \"seconds\"\n        },\n        \"nextStepId\": \"step_send_followup\"\n      },\n      {\n        \"id\": \"step_send_followup\",\n        \"name\": \"Send Customer Follow-up\",\n        \"type\": \"message\",\n        \"config\": {\n          \"recipient\": \"{{customerEmail}}\",\n          \"subject\": \"Thank you for your order #{{orderId}}!\",\n          \"content\": \"Hi {{customerName}}, thank you for your order of ${{amount}}. Our team is following up to ensure everything is great.\"\n        },\n        \"nextStepId\": null\n      }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Captures workflowId', () => {",
+                  "  pm.expect(json.data).to.have.property('id');",
+                  "  pm.collectionVariables.set('workflowId', json.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get All Workflows",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workflows",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns workflows array', () => {",
+                  "  pm.expect(pm.response.json().data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Workflow by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Workflow ID matches', () => {",
+                  "  pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('workflowId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Workflow",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description: high-value order VIP follow-up\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Workflow Status (Deactivate / Activate)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}", "status"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status updated', () => {",
+                  "  pm.expect(pm.response.json().data.status).to.eql('ACTIVE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete Workflow",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Deleted flag is true', () => {",
+                  "  pm.expect(pm.response.json().data.deleted).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Workflow Execution",
+      "item": [
+        {
+          "name": "Trigger Workflow (High-Value Order $750)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"ORD-1001\",\n  \"amount\": 750,\n  \"customerName\": \"Rahul\",\n  \"customerEmail\": \"rahul@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}/trigger",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}", "trigger"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 Accepted', () => pm.response.to.have.status(202));",
+                  "const json = pm.response.json();",
+                  "pm.test('Captures runId', () => {",
+                  "  pm.expect(json.data).to.have.property('id');",
+                  "  pm.expect(json.data.status).to.eql('PENDING');",
+                  "  pm.collectionVariables.set('runId', json.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trigger Workflow (Low-Value Order $200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"ORD-1002\",\n  \"amount\": 200,\n  \"customerName\": \"Amit\",\n  \"customerEmail\": \"amit@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}/trigger",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}", "trigger"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 Accepted', () => pm.response.to.have.status(202));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('runId', json.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test-Trigger Workflow (Any Status)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"ORD-TEST-1\",\n  \"amount\": 600,\n  \"customerName\": \"Test User\",\n  \"customerEmail\": \"test@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/workflows/{{workflowId}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["workflows", "{{workflowId}}", "test"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202 Accepted', () => pm.response.to.have.status(202));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.data.executionContext._isTestRun).to.eql(true);",
+                  "pm.collectionVariables.set('runId', json.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get All Workflow Runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/runs?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["runs"],
+              "query": [{ "key": "limit", "value": "50" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns runs array', () => {",
+                  "  pm.expect(pm.response.json().data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Workflow Run Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/runs/{{runId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["runs", "{{runId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Includes stepExecutions and messages', () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.stepExecutions).to.be.an('array');",
+                  "  pm.expect(data.messages).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Step Execution History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/runs/{{runId}}/steps",
+              "host": ["{{baseUrl}}"],
+              "path": ["runs", "{{runId}}", "steps"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns steps array', () => {",
+                  "  pm.expect(pm.response.json().data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AI Workflow Generation",
+      "item": [
+        {
+          "name": "Generate Workflow from Natural Language",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"When a new order arrives, if the amount is above $500, wait 60 seconds and send a follow-up email.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ai/generate-workflow",
+              "host": ["{{baseUrl}}"],
+              "path": ["ai", "generate-workflow"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns validated definition', () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data).to.have.property('triggerType', 'new_order');",
+                  "  pm.expect(data.definition).to.have.property('startStepId');",
+                  "  pm.expect(data.definition.steps).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

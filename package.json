@@ -1,0 +1,16 @@
+{
+  "name": "workflow-automation-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fault-tolerant Workflow Automation Engine with PostgreSQL persistence, BullMQ/Redis workers, and React UI",
+  "scripts": {
+    "dev:api": "npm --prefix backend run dev",
+    "dev:worker": "npm --prefix backend run dev:worker",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "prisma:seed": "npm --prefix backend run prisma:seed"
+  }
+}
